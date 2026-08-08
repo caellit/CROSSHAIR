@@ -1,0 +1,64 @@
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+_G.AutoTieDistance = 15 
+_G.AutoTieEnabled = true
+_G.LookSensitivity = 0.85
+
+local function ObterRaiz(character)
+    if not character then return nil end
+    return character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("Torso") or character:FindFirstChild("UpperTorso")
+end
+
+local function EstaOlhandoPara(raizAlvo)
+    if not Camera or not raizAlvo then return false end
+    
+    local direcaoParaAlvo = (raizAlvo.Position - Camera.CFrame.Position).Unit
+    local direcaoOlhar = Camera.CFrame.LookVector
+    
+    local dotProduct = direcaoOlhar:Dot(direcaoParaAlvo)
+    
+    return dotProduct >= _G.LookSensitivity
+end
+
+task.spawn(function()
+    while _G.AutoTieEnabled do
+        task.wait(0.1) 
+        pcall(function()
+            local MeuPersonagem = LocalPlayer.Character
+            if not MeuPersonagem then return end
+            
+            local MeuEventoMarreta = MeuPersonagem:FindFirstChild("HammerEvent", true)
+            local MinhaRaiz = ObterRaiz(MeuPersonagem)
+            
+            if not MeuEventoMarreta or not MinhaRaiz then return end
+
+            for _, alvo in pairs(Players:GetPlayers()) do
+                if alvo ~= LocalPlayer and alvo.Character then
+                    local Stats = alvo:FindFirstChild("TempPlayerStatsModule")
+                    if Stats then
+                        local alvoCaido = Stats:FindFirstChild("Ragdoll")
+                        local alvoCapturado = Stats:FindFirstChild("Captured")
+                        
+                        if alvoCaido and alvoCapturado then
+                            if alvoCaido.Value == true and alvoCapturado.Value == false then
+                                local RaizAlvo = ObterRaiz(alvo.Character)
+                                if RaizAlvo then
+                                    local distancia = (RaizAlvo.Position - MinhaRaiz.Position).Magnitude                                                                       
+                                    if distancia <= _G.AutoTieDistance and EstaOlhandoPara(RaizAlvo) then
+                                        MeuEventoMarreta:FireServer("HammerTieUp", RaizAlvo, RaizAlvo.Position)
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end)
+    end
+end)
+
+_G.StopAutoTie = function()
+    _G.AutoTieEnabled = false
+end
